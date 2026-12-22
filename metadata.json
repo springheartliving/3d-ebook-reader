@@ -1,0 +1,6 @@
+{
+  "name": "3D 互動電子書閱讀器",
+  "description": "支援拖曳上傳 PDF 檔與手機觸控翻頁效果的互動式 3D 電子書閱讀器",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
