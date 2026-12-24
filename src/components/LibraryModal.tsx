@@ -24,7 +24,7 @@ interface LibraryModalProps {
   uploadedBooks: Book[];
   currentBook: Book | null;
   onBookLoaded: (book: Book) => void;
-  onAddBook: (book: Book) => void;
+  onAddBook: (book: Book, file?: File) => void | Promise<void>;
   onRenameBook: (id: string, newTitle: string) => void;
   onReorderBooks: (books: Book[]) => void;
   onDeleteBook: (id: string) => void;
@@ -128,7 +128,7 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({
           );
         });
 
-        onAddBook(book);
+        await onAddBook(book, file);
       }
     } catch (err) {
       console.error('Failed to parse PDF in modal:', err);

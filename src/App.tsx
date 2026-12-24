@@ -8,7 +8,15 @@ import { ThumbnailGrid } from './components/ThumbnailGrid';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import { TouchGuideModal } from './components/TouchGuideModal';
 import { LibraryModal } from './components/LibraryModal';
-import { generateDemoBook } from './utils/pdfHelper';
+import { generateDemoBook, parsePdfFile } from './utils/pdfHelper';
+import {
+  deleteStoredBook,
+  getStoredBooks,
+  getStoredPdf,
+  saveBookOrder,
+  saveUploadedPdf,
+  updateStoredBook,
+} from './utils/bookStorage';
 
 export default function App() {
   const [currentBook, setCurrentBook] = useState<Book | null>(null);
@@ -31,6 +39,26 @@ export default function App() {
   const [showThumbnails, setShowThumbnails] = useState<boolean>(false);
   const [showBookmarks, setShowBookmarks] = useState<boolean>(false);
   const [showTouchGuide, setShowTouchGuide] = useState<boolean>(false);
+  const [isRestoringBook, setIsRestoringBook] = useState(false);
+  const [restoreProgress, setRestoreProgress] = useState(0);
+  const [storageError, setStorageError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getStoredBooks()
+      .then((storedBooks) => {
+        setUploadedBooks((current) => {
+          const currentIds = new Set(current.map((book) => book.id));
+          return [
+            ...current,
+            ...storedBooks.filter((book) => !currentIds.has(book.id)),
+          ];
+        });
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to restore the saved library:', error);
+        setStorageError('無法讀取瀏覽器書庫，請確認瀏覽器儲存空間可用。');
+      });
+  }, []);
 
   // Auto Play Slideshow
   useEffect(() => {
@@ -96,22 +124,62 @@ export default function App() {
     setIsAtHome(false);
   };
 
-  const handleAddBook = (book: Book) => {
-    setUploadedBooks((prev) => {
-      const idx = prev.findIndex((b) => b.id === book.id);
-      if (idx >= 0) {
-        const updated = [...prev];
-        updated[idx] = book;
-        return updated;
+  const handleSelectBook = (book: Book, returnToHome = false) => {
+    if (book.pages.length > 0) {
+      handleBookLoaded(book);
+      if (returnToHome) setIsAtHome(true);
+      return;
+    }
+
+    setIsRestoringBook(true);
+    setRestoreProgress(0);
+    setStorageError(null);
+    void (async () => {
+      try {
+        const pdf = await getStoredPdf(book.id);
+        const file = new File([pdf], `${book.title}.pdf`, { type: 'application/pdf' });
+        const restoredBook = await parsePdfFile(file, (progress) => setRestoreProgress(progress));
+        handleBookLoaded({
+          ...restoredBook,
+          id: book.id,
+          title: book.title,
+          uploadDate: book.uploadDate,
+          fileSize: book.fileSize,
+        });
+        if (returnToHome) setIsAtHome(true);
+      } catch (error) {
+        console.error('Failed to restore the saved PDF:', error);
+        setStorageError(`無法開啟「${book.title}」，請重新上傳原始 PDF。`);
+      } finally {
+        setIsRestoringBook(false);
       }
-      return [book, ...prev];
-    });
+    })();
+  };
+
+  const handleAddBook = async (book: Book, file?: File) => {
+    setUploadedBooks((prev) => [book, ...prev.filter((existing) => existing.id !== book.id)]);
+    if (!file) return;
+
+    try {
+      await saveUploadedPdf(file, book);
+      setStorageError(null);
+    } catch (error) {
+      console.error('Failed to save the uploaded PDF:', error);
+      setStorageError(`「${book.title}」已載入，但無法儲存至瀏覽器；下次開啟前請先備份原始 PDF。`);
+    }
   };
 
   const handleRenameBook = (id: string, newTitle: string) => {
+    const renamedBook = uploadedBooks.find((book) => book.id === id);
     setUploadedBooks((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, title: newTitle } : b))
+      prev.map((book) => (book.id === id ? { ...book, title: newTitle } : book))
     );
+    if (renamedBook) {
+      updateStoredBook({ ...renamedBook, title: newTitle }).catch((error: unknown) => {
+        console.error('Failed to save the renamed book:', error);
+        setStorageError('書名已變更，但無法儲存至瀏覽器書庫。');
+      });
+    }
     if (currentBook && currentBook.id === id) {
       setCurrentBook((prev) => (prev ? { ...prev, title: newTitle } : null));
     }
@@ -119,21 +187,27 @@ export default function App() {
 
   const handleReorderBooks = (newBooks: Book[]) => {
     setUploadedBooks(newBooks);
+    saveBookOrder(newBooks.map((book) => book.id)).catch((error: unknown) => {
+      console.error('Failed to save the book order:', error);
+      setStorageError('書籍順序已變更，但無法儲存至瀏覽器書庫。');
+    });
   };
 
   const handleDeleteBook = (id: string) => {
-    setUploadedBooks((prev) => {
-      const remaining = prev.filter((b) => b.id !== id);
-      if (currentBook && currentBook.id === id) {
-        if (remaining.length > 0) {
-          setCurrentBook(remaining[0]);
-          setCurrentPage(1);
-        } else {
-          setCurrentBook(null);
-          setShowLibraryModal(false);
-        }
+    const remaining = uploadedBooks.filter((book) => book.id !== id);
+    setUploadedBooks(remaining);
+    if (currentBook && currentBook.id === id) {
+      if (remaining.length > 0) {
+        handleSelectBook(remaining[0], isAtHome);
+        setCurrentPage(1);
+      } else {
+        setCurrentBook(null);
+        setShowLibraryModal(false);
       }
-      return remaining;
+    }
+    deleteStoredBook(id).catch((error: unknown) => {
+      console.error('Failed to delete the saved book:', error);
+      setStorageError('書籍已從清單移除，但無法從瀏覽器儲存空間刪除。');
     });
   };
 
@@ -171,26 +245,57 @@ export default function App() {
     }
   };
 
+  const storageNotice = storageError && (
+    <div
+      role="alert"
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] max-w-[calc(100%-2rem)] rounded-xl border border-red-500/30 bg-slate-950/95 px-4 py-3 text-sm text-red-200 shadow-xl"
+    >
+      {storageError}
+      <button
+        onClick={() => setStorageError(null)}
+        className="ml-3 font-bold text-red-100 underline"
+      >
+        關閉
+      </button>
+    </div>
+  );
+  const restoreNotice = isRestoringBook && (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center text-slate-100 shadow-2xl">
+        <p className="font-semibold">正在從瀏覽器書庫還原 PDF…</p>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-700">
+          <div
+            className="h-full rounded-full bg-amber-400 transition-all"
+            style={{ width: `${restoreProgress}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+
   if (!currentBook || isAtHome) {
     return (
-      <DropZone
-        uploadedBooks={uploadedBooks}
-        currentBook={currentBook}
-        onBookLoaded={(book) => {
-          handleBookLoaded(book);
-          setIsAtHome(false);
-        }}
-        onAddBook={handleAddBook}
-        onRenameBook={handleRenameBook}
-        onReorderBooks={handleReorderBooks}
-        onDeleteBook={handleDeleteBook}
-        onReturnToReader={currentBook ? () => setIsAtHome(false) : undefined}
-      />
+      <>
+        {storageNotice}
+        {restoreNotice}
+        <DropZone
+          uploadedBooks={uploadedBooks}
+          currentBook={currentBook}
+          onBookLoaded={handleSelectBook}
+          onAddBook={handleAddBook}
+          onRenameBook={handleRenameBook}
+          onReorderBooks={handleReorderBooks}
+          onDeleteBook={handleDeleteBook}
+          onReturnToReader={currentBook ? () => setIsAtHome(false) : undefined}
+        />
+      </>
     );
   }
 
   return (
     <div className={`min-h-screen w-full flex flex-col relative overflow-hidden transition-colors duration-500 font-sans ${getThemeBackground()}`}>
+      {storageNotice}
+      {restoreNotice}
       {/* Background Ambient Glow Effects */}
       {settings.theme === 'dark-luxury' && (
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-amber-500/5 blur-[160px] rounded-full pointer-events-none" />
@@ -261,7 +366,7 @@ export default function App() {
         onClose={() => setShowLibraryModal(false)}
         uploadedBooks={uploadedBooks}
         currentBook={currentBook}
-        onBookLoaded={handleBookLoaded}
+        onBookLoaded={handleSelectBook}
         onAddBook={handleAddBook}
         onRenameBook={handleRenameBook}
         onReorderBooks={handleReorderBooks}

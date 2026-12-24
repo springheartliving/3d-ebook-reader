@@ -24,7 +24,7 @@ interface DropZoneProps {
   uploadedBooks?: Book[];
   currentBook?: Book | null;
   onBookLoaded: (book: Book) => void;
-  onAddBook?: (book: Book) => void;
+  onAddBook?: (book: Book, file?: File) => void | Promise<void>;
   onRenameBook?: (id: string, newTitle: string) => void;
   onReorderBooks?: (books: Book[]) => void;
   onDeleteBook?: (id: string) => void;
@@ -109,7 +109,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
         });
 
         if (onAddBook) {
-          onAddBook(book);
+          await onAddBook(book, file);
         } else {
           onBookLoaded(book);
         }
