@@ -491,9 +491,9 @@ export const DropZone: React.FC<DropZoneProps> = ({
                           className="w-[58px] h-[82px] sm:w-[65px] sm:h-[92px] rounded-lg overflow-hidden bg-slate-800 border border-slate-700/80 flex-shrink-0 cursor-pointer shadow-md hover:border-amber-500/60 transition-all relative flex items-center justify-center"
                           title="點擊閱讀此書"
                         >
-                          {book.pages[0]?.dataUrl ? (
+                          {book.thumbnailDataUrl || book.pages[0]?.dataUrl ? (
                             <img
-                              src={book.pages[0].dataUrl}
+                              src={book.thumbnailDataUrl ?? book.pages[0]?.dataUrl}
                               alt={book.title}
                               className="w-full h-full object-cover"
                             />

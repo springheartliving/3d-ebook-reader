@@ -18,6 +18,7 @@ export async function parsePdfFile(
   const pages: BookPage[] = [];
   let firstPageWidth = 600;
   let firstPageHeight = 800;
+  let thumbnailDataUrl: string | undefined;
 
   for (let i = 1; i <= numPages; i++) {
     const page = await pdfDoc.getPage(i);
@@ -54,6 +55,23 @@ export async function parsePdfFile(
     }
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    if (i === 1) {
+      const thumbnailCanvas = document.createElement('canvas');
+      const thumbnailScale = Math.min(1, 360 / canvas.width);
+      thumbnailCanvas.width = Math.round(canvas.width * thumbnailScale);
+      thumbnailCanvas.height = Math.round(canvas.height * thumbnailScale);
+      const thumbnailContext = thumbnailCanvas.getContext('2d');
+      if (thumbnailContext) {
+        thumbnailContext.drawImage(
+          canvas,
+          0,
+          0,
+          thumbnailCanvas.width,
+          thumbnailCanvas.height
+        );
+        thumbnailDataUrl = thumbnailCanvas.toDataURL('image/jpeg', 0.8);
+      }
+    }
 
     pages.push({
       pageNumber: i,
@@ -76,10 +94,30 @@ export async function parsePdfFile(
     title,
     totalPages: numPages,
     pages,
+    thumbnailDataUrl,
     aspectRatio: firstPageWidth / firstPageHeight,
     fileSize: fileSizeMb,
     uploadDate: new Date().toLocaleDateString('zh-TW'),
   };
+}
+
+export async function renderPdfThumbnail(file: Blob): Promise<string> {
+  const loadingTask = pdfjsLib.getDocument({ data: await file.arrayBuffer() });
+  try {
+    const pdfDoc = await loadingTask.promise;
+    const page = await pdfDoc.getPage(1);
+    const viewport = page.getViewport({ scale: 0.6 });
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('無法建立 PDF 縮圖畫布');
+
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: context, viewport }).promise;
+    return canvas.toDataURL('image/jpeg', 0.8);
+  } finally {
+    await loadingTask.destroy();
+  }
 }
 
 /**

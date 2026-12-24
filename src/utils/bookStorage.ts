@@ -77,7 +77,12 @@ export async function saveUploadedPdf(file: File, book: Book): Promise<void> {
       (request.result as StoredBook[]).forEach((record) => {
         store.put({ ...record, position: record.position + 1 });
       });
-      store.put({ ...metadata, pdf: file, position: 0 } satisfies StoredBook);
+      store.put({
+        ...metadata,
+        thumbnailDataUrl: book.thumbnailDataUrl ?? book.pages[0]?.dataUrl,
+        pdf: file,
+        position: 0,
+      } satisfies StoredBook);
     };
     await complete;
   } finally {
@@ -125,7 +130,14 @@ export async function updateStoredBook(book: Book): Promise<void> {
       const existing = getRequest.result as StoredBook | undefined;
       if (!existing) return;
       const { pages: _pages, ...metadata } = book;
-      store.put({ ...existing, ...metadata });
+      store.put({
+        ...existing,
+        ...metadata,
+        thumbnailDataUrl:
+          book.thumbnailDataUrl ??
+          book.pages[0]?.dataUrl ??
+          existing.thumbnailDataUrl,
+      });
     };
     await complete;
   } finally {

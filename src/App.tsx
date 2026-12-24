@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Book, ReaderSettings, Bookmark } from './types';
 import { DropZone } from './components/DropZone';
 import { FlipBook } from './components/FlipBook';
@@ -8,7 +8,11 @@ import { ThumbnailGrid } from './components/ThumbnailGrid';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import { TouchGuideModal } from './components/TouchGuideModal';
 import { LibraryModal } from './components/LibraryModal';
-import { generateDemoBook, parsePdfFile } from './utils/pdfHelper';
+import {
+  generateDemoBook,
+  parsePdfFile,
+  renderPdfThumbnail,
+} from './utils/pdfHelper';
 import {
   deleteStoredBook,
   getStoredBooks,
@@ -42,22 +46,53 @@ export default function App() {
   const [isRestoringBook, setIsRestoringBook] = useState(false);
   const [restoreProgress, setRestoreProgress] = useState(0);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const thumbnailJobs = useRef(new Set<string>());
 
   useEffect(() => {
-    getStoredBooks()
-      .then((storedBooks) => {
+    let cancelled = false;
+    const restoreLibrary = async () => {
+      try {
+        const storedBooks = await getStoredBooks();
+        if (cancelled) return;
         setUploadedBooks((current) => {
           const currentIds = new Set(current.map((book) => book.id));
-          return [
-            ...current,
-            ...storedBooks.filter((book) => !currentIds.has(book.id)),
-          ];
+          return [...current, ...storedBooks.filter((book) => !currentIds.has(book.id))];
         });
-      })
-      .catch((error: unknown) => {
+
+        for (const book of storedBooks) {
+          if (book.thumbnailDataUrl || thumbnailJobs.current.has(book.id)) continue;
+          thumbnailJobs.current.add(book.id);
+          try {
+            const pdf = await getStoredPdf(book.id);
+            const thumbnailDataUrl = await renderPdfThumbnail(pdf);
+            await updateStoredBook({ ...book, thumbnailDataUrl });
+            if (!cancelled) {
+              setUploadedBooks((current) =>
+                current.map((item) =>
+                  item.id === book.id ? { ...item, thumbnailDataUrl } : item
+                )
+              );
+            }
+          } catch (error) {
+            console.error(`Failed to restore thumbnail for "${book.title}":`, error);
+            if (!cancelled) {
+              setStorageError(`「${book.title}」的縮圖無法產生，請確認儲存的 PDF 可正常開啟。`);
+            }
+          } finally {
+            thumbnailJobs.current.delete(book.id);
+          }
+        }
+      } catch (error) {
         console.error('Failed to restore the saved library:', error);
-        setStorageError('無法讀取瀏覽器書庫，請確認瀏覽器儲存空間可用。');
-      });
+        if (!cancelled) {
+          setStorageError('無法讀取瀏覽器書庫，請確認瀏覽器儲存空間可用。');
+        }
+      }
+    };
+    void restoreLibrary();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Auto Play Slideshow
@@ -139,12 +174,17 @@ export default function App() {
         const pdf = await getStoredPdf(book.id);
         const file = new File([pdf], `${book.title}.pdf`, { type: 'application/pdf' });
         const restoredBook = await parsePdfFile(file, (progress) => setRestoreProgress(progress));
-        handleBookLoaded({
+        const openedBook = {
           ...restoredBook,
           id: book.id,
           title: book.title,
           uploadDate: book.uploadDate,
           fileSize: book.fileSize,
+        };
+        handleBookLoaded(openedBook);
+        void updateStoredBook(openedBook).catch((error: unknown) => {
+          console.error('Failed to save the restored book thumbnail:', error);
+          setStorageError(`「${book.title}」已開啟，但縮圖無法儲存。`);
         });
         if (returnToHome) setIsAtHome(true);
       } catch (error) {

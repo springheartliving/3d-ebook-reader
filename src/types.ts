@@ -11,6 +11,7 @@ export interface Book {
   title: string;
   totalPages: number;
   pages: BookPage[];
+  thumbnailDataUrl?: string;
   aspectRatio: number; // width / height
   fileSize?: string;
   uploadDate: string;
