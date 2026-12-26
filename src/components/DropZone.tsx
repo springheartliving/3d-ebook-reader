@@ -246,7 +246,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full max-w-full bg-slate-950 text-slate-100 flex flex-col justify-between relative font-sans overflow-x-hidden">
+    <div className="min-h-dvh w-full max-w-full bg-slate-950 text-slate-100 flex flex-col justify-between relative font-sans overflow-x-clip">
       {/* Background Ambient Glow (Contained) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-amber-500/10 blur-[140px] rounded-full" />
