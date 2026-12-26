@@ -21,9 +21,79 @@ export const FlipBook: React.FC<FlipBookProps> = ({
 }) => {
   const [flipDirection, setFlipDirection] = useState<'next' | 'prev' | null>(null);
   const [isFlipping, setIsFlipping] = useState(false);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
   const [, setHoverCorner] = useState<'tr' | 'br' | 'tl' | 'bl' | null>(null);
 
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const bookFrameRef = useRef<HTMLDivElement>(null);
+  const bookContentRef = useRef<HTMLDivElement>(null);
+  const panGestureRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startPanX: number;
+    startPanY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressPageClickRef = useRef(false);
+
+  useEffect(() => {
+    if (zoomLevel <= 1) {
+      setPanOffset({ x: 0, y: 0 });
+      setIsPanning(false);
+      panGestureRef.current = null;
+    }
+  }, [zoomLevel, book.id]);
+
+  useEffect(() => {
+    const handlePointerMove = (event: PointerEvent) => {
+      const gesture = panGestureRef.current;
+      if (!gesture || event.pointerId !== gesture.pointerId) return;
+
+      const deltaX = event.clientX - gesture.startX;
+      const deltaY = event.clientY - gesture.startY;
+      if (!gesture.moved && Math.hypot(deltaX, deltaY) < 4) return;
+
+      gesture.moved = true;
+      suppressPageClickRef.current = true;
+      setIsPanning(true);
+      event.preventDefault();
+
+      const frame = bookFrameRef.current;
+      const content = bookContentRef.current;
+      if (!frame || !content) return;
+
+      const maxX = Math.max(0, (content.offsetWidth * zoomLevel - frame.clientWidth) / 2);
+      const maxY = Math.max(0, (content.offsetHeight * zoomLevel - frame.clientHeight) / 2);
+      setPanOffset({
+        x: Math.max(-maxX, Math.min(maxX, gesture.startPanX + deltaX)),
+        y: Math.max(-maxY, Math.min(maxY, gesture.startPanY + deltaY)),
+      });
+    };
+
+    const handlePointerEnd = (event: PointerEvent) => {
+      const gesture = panGestureRef.current;
+      if (!gesture || event.pointerId !== gesture.pointerId) return;
+
+      panGestureRef.current = null;
+      setIsPanning(false);
+      if (gesture.moved) {
+        window.setTimeout(() => {
+          suppressPageClickRef.current = false;
+        }, 0);
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: false });
+    window.addEventListener('pointerup', handlePointerEnd);
+    window.addEventListener('pointercancel', handlePointerEnd);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerEnd);
+      window.removeEventListener('pointercancel', handlePointerEnd);
+    };
+  }, [zoomLevel]);
 
   // Determine viewport & layout mode with orientation awareness
   const [isMobile, setIsMobile] = useState<boolean>(() => {
@@ -126,6 +196,10 @@ export const FlipBook: React.FC<FlipBookProps> = ({
 
   // Touch Swipe Handlers
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (zoomLevel > 1) {
+      touchStartRef.current = null;
+      return;
+    }
     if (e.touches.length === 1) {
       touchStartRef.current = {
         x: e.touches[0].clientX,
@@ -136,6 +210,10 @@ export const FlipBook: React.FC<FlipBookProps> = ({
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
+    if (zoomLevel > 1) {
+      touchStartRef.current = null;
+      return;
+    }
     if (!touchStartRef.current) return;
     const touchEnd = e.changedTouches[0];
     const deltaX = touchEnd.clientX - touchStartRef.current.x;
@@ -187,8 +265,7 @@ export const FlipBook: React.FC<FlipBookProps> = ({
     >
       {/* 3D Stage Container */}
       <div
-        className="transition-transform duration-200 ease-out flex items-center justify-center w-full"
-        style={{ transform: `scale(${zoomLevel})` }}
+        className="flex items-center justify-center w-full"
       >
         <div className="flex items-center justify-center gap-2 lg:gap-6 w-full max-w-[100vw]">
           {/* Left Side Navigation Button (Desktop Only: hidden on mobile & tablet) */}
@@ -203,7 +280,27 @@ export const FlipBook: React.FC<FlipBookProps> = ({
 
           {/* BOOK FRAME CONTAINER - Maximized presentation area with crisp rounded frame */}
           <div
-            className="relative flex items-center justify-center shadow-2xl rounded-xl overflow-hidden bg-slate-900 border border-slate-800"
+            ref={bookFrameRef}
+            onPointerDown={(event) => {
+              if (zoomLevel <= 1 || !event.isPrimary || event.button !== 0) return;
+              panGestureRef.current = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                startPanX: panOffset.x,
+                startPanY: panOffset.y,
+                moved: false,
+              };
+            }}
+            onClickCapture={(event) => {
+              if (!suppressPageClickRef.current) return;
+              event.preventDefault();
+              event.stopPropagation();
+              suppressPageClickRef.current = false;
+            }}
+            className={`relative flex items-center justify-center shadow-2xl rounded-xl overflow-hidden bg-slate-900 border border-slate-800 ${
+              zoomLevel > 1 ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
+            }`}
             style={{
               perspective: '2200px',
               perspectiveOrigin: '50% 50%',
@@ -211,10 +308,15 @@ export const FlipBook: React.FC<FlipBookProps> = ({
           >
             {/* BOOK SPREAD CANVAS AREA */}
             <div
+              ref={bookContentRef}
               className="flex items-center justify-center relative bg-slate-950"
               style={{
                 width: isSinglePageMode ? `${pageWidth}px` : `${pageWidth * 2}px`,
                 height: `${pageHeight}px`,
+                transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomLevel})`,
+                transformOrigin: 'center center',
+                transition: isPanning ? 'none' : 'transform 200ms ease-out',
+                touchAction: zoomLevel > 1 ? 'none' : 'auto',
               }}
             >
               {/* BOOK CENTER SPINE & SHADOW */}
