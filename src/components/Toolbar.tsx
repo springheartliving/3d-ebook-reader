@@ -17,6 +17,7 @@ import {
   Menu,
   Layers,
   Sparkles,
+  PanelTopClose,
 } from 'lucide-react';
 import { Book, ReaderSettings, ReaderTheme } from '../types';
 
@@ -29,6 +30,7 @@ interface ToolbarProps {
   onUploadNewPdf?: () => void;
   onOpenThumbnails: () => void;
   onOpenTouchGuide: () => void;
+  onHideToolbar: () => void;
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -40,6 +42,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onUploadNewPdf,
   onOpenThumbnails,
   onOpenTouchGuide,
+  onHideToolbar,
 }) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
@@ -510,6 +513,15 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         >
           <Library className="w-4 h-4" />
           <span>書庫</span>
+        </button>
+        <button
+          type="button"
+          onClick={onHideToolbar}
+          className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-amber-300 border border-slate-700/50 transition-colors cursor-pointer"
+          aria-label="隱藏頂部工具列"
+          title="隱藏頂部工具列"
+        >
+          <PanelTopClose className="w-4 h-4" />
         </button>
       </div>
     </header>

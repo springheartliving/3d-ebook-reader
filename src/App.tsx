@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Minus } from 'lucide-react';
 import { Book, ReaderSettings, Bookmark } from './types';
 import { DropZone } from './components/DropZone';
 import { FlipBook } from './components/FlipBook';
@@ -46,10 +47,16 @@ export default function App() {
   const [showThumbnails, setShowThumbnails] = useState<boolean>(false);
   const [showBookmarks, setShowBookmarks] = useState<boolean>(false);
   const [showTouchGuide, setShowTouchGuide] = useState<boolean>(false);
+  const [topToolbarVisible, setTopToolbarVisible] = useState(true);
+  const [bottomNavigationState, setBottomNavigationState] = useState<
+    'expanded' | 'compact' | 'minimized'
+  >('expanded');
+  const [bottomReservedSpace, setBottomReservedSpace] = useState(80);
   const [isLoadingBook, setIsLoadingBook] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [storageError, setStorageError] = useState<string | null>(null);
   const thumbnailJobs = useRef(new Set<string>());
+  const readerTouchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -187,6 +194,8 @@ export default function App() {
     setCurrentBook(book);
     setCurrentPage(1);
     setZoomLevel(1.0);
+    setTopToolbarVisible(true);
+    setBottomNavigationState('expanded');
     if (currentBook?.id !== book.id) {
       setBookmarks([]);
       setIsLoadingBookmarks(true);
@@ -334,6 +343,35 @@ export default function App() {
     }
   };
 
+  const handleReaderTouchStart = (event: React.TouchEvent<HTMLElement>) => {
+    if (event.touches.length !== 1) {
+      readerTouchStart.current = null;
+      return;
+    }
+    readerTouchStart.current = {
+      x: event.touches[0].clientX,
+      y: event.touches[0].clientY,
+    };
+  };
+
+  const handleReaderTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    const start = readerTouchStart.current;
+    readerTouchStart.current = null;
+    if (!start || zoomLevel > 1) return;
+
+    const touch = event.changedTouches[0];
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (Math.abs(deltaY) < 56 || Math.abs(deltaY) < Math.abs(deltaX) * 1.2) return;
+
+    if (deltaY > 0 && !topToolbarVisible) {
+      setTopToolbarVisible(true);
+    }
+    if (deltaY < 0 && bottomNavigationState !== 'expanded') {
+      setBottomNavigationState('expanded');
+    }
+  };
+
   // Background Theme Styles
   const getThemeBackground = () => {
     switch (settings.theme) {
@@ -410,19 +448,30 @@ export default function App() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-sky-500/10 blur-[160px] rounded-full pointer-events-none" />
       )}
 
-      {/* Top Header Controls */}
-      <Toolbar
-        book={currentBook}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-        onGoHome={() => setIsAtHome(true)}
-        onOpenLibrary={() => setShowLibraryModal(true)}
-        onOpenThumbnails={() => setShowThumbnails(true)}
-        onOpenTouchGuide={() => setShowTouchGuide(true)}
-      />
+      {topToolbarVisible && (
+        <Toolbar
+          book={currentBook}
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
+          onGoHome={() => setIsAtHome(true)}
+          onOpenLibrary={() => setShowLibraryModal(true)}
+          onOpenThumbnails={() => setShowThumbnails(true)}
+          onOpenTouchGuide={() => setShowTouchGuide(true)}
+          onHideToolbar={() => setTopToolbarVisible(false)}
+        />
+      )}
 
-      {/* Center Interactive 3D Flipbook Stage (with bottom padding so dock never overlaps content) */}
-      <main className="flex-1 min-h-0 w-full flex items-center justify-center p-2 sm:p-4 pb-20 sm:pb-24 z-10 relative">
+      <main
+        className={`flex-1 min-h-0 w-full flex items-center justify-center z-10 relative ${
+          topToolbarVisible ? 'p-2 sm:p-4' : 'px-0 pt-8'
+        }`}
+        style={{ paddingBottom: bottomReservedSpace }}
+        onTouchStart={handleReaderTouchStart}
+        onTouchEnd={handleReaderTouchEnd}
+        onTouchCancel={() => {
+          readerTouchStart.current = null;
+        }}
+      >
         <FlipBook
           book={currentBook}
           currentPage={currentPage}
@@ -432,7 +481,6 @@ export default function App() {
         />
       </main>
 
-      {/* Bottom Floating Navigation Dock */}
       <PageNavigation
         currentPage={currentPage}
         totalPages={currentBook.totalPages}
@@ -441,7 +489,21 @@ export default function App() {
         onZoomChange={setZoomLevel}
         onOpenBookmarks={() => setShowBookmarks(true)}
         bookmarksCount={bookmarks.length}
+        state={bottomNavigationState}
+        onStateChange={setBottomNavigationState}
+        onReservedSpaceChange={setBottomReservedSpace}
       />
+      {!topToolbarVisible && (
+        <button
+          type="button"
+          onClick={() => setTopToolbarVisible(true)}
+          className="fixed top-2 left-1/2 -translate-x-1/2 z-40 flex h-6 w-28 items-center justify-center rounded-full border border-slate-700/80 bg-slate-900/80 text-amber-300 shadow-lg backdrop-blur-md"
+          aria-label="顯示頂部工具列"
+          title="顯示頂部工具列"
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+      )}
 
       {/* Drawers and Modals */}
       {showThumbnails && (

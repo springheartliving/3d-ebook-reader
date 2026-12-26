@@ -26,6 +26,7 @@ export const FlipBook: React.FC<FlipBookProps> = ({
   const [, setHoverCorner] = useState<'tr' | 'br' | 'tl' | 'bl' | null>(null);
 
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const bookFrameRef = useRef<HTMLDivElement>(null);
   const bookContentRef = useRef<HTMLDivElement>(null);
   const panGestureRef = useRef<{
@@ -232,6 +233,10 @@ export const FlipBook: React.FC<FlipBookProps> = ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1200,
     h: typeof window !== 'undefined' ? window.innerHeight : 800,
   });
+  const [stageSize, setStageSize] = useState({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1200,
+    h: typeof window !== 'undefined' ? window.innerHeight : 800,
+  });
 
   useEffect(() => {
     const handleResize = () => {
@@ -242,23 +247,55 @@ export const FlipBook: React.FC<FlipBookProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const updateSize = (width: number, height: number) => {
+      setStageSize({ w: width, h: height });
+    };
+    const measureStage = () => {
+      const style = window.getComputedStyle(stage);
+      updateSize(
+        stage.clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight),
+        stage.clientHeight -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom),
+      );
+    };
+
+    measureStage();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measureStage);
+      return () => window.removeEventListener('resize', measureStage);
+    }
+
+    const observer = new ResizeObserver(([entry]) => {
+      updateSize(entry.contentRect.width, entry.contentRect.height);
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
   const isDesktop = viewportSize.w >= 1024;
 
-  // Available height subtracting header (~56px), bottom toolbar dock (~72px), and vertical padding (~40-60px)
-  const availHeight = Math.max(240, viewportSize.h - (isMobile ? 190 : 170));
+  const availHeight = Math.max(0, stageSize.h);
 
   // Available width considering side buttons on desktop (hidden on mobile/tablet)
-  const sideMargin = isDesktop ? 120 : 16;
-  const maxTotalWidth = Math.max(280, viewportSize.w - sideMargin);
+  const sideMargin = isDesktop ? 72 : 0;
+  const maxTotalWidth = Math.max(0, stageSize.w - sideMargin);
 
   const maxPageWidthByWidth = isSinglePageMode ? maxTotalWidth : maxTotalWidth / 2;
   const maxPageWidthByHeight = availHeight * book.aspectRatio;
 
-  const pageWidth = Math.max(260, Math.min(maxPageWidthByWidth, maxPageWidthByHeight));
+  const pageWidth = Math.max(1, Math.min(maxPageWidthByWidth, maxPageWidthByHeight));
   const pageHeight = Math.round(pageWidth / book.aspectRatio);
 
   return (
     <div
+      ref={stageRef}
       className="relative w-full h-full flex flex-col items-center justify-center p-0 sm:p-2 overflow-hidden select-none"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}

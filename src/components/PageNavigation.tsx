@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,7 +8,11 @@ import {
   Bookmark,
   ChevronUp,
   ChevronDown,
+  Minus,
+  X,
 } from 'lucide-react';
+
+type BottomNavigationState = 'expanded' | 'compact' | 'minimized';
 
 interface PageNavigationProps {
   currentPage: number; // 1-indexed
@@ -18,6 +22,9 @@ interface PageNavigationProps {
   onZoomChange: (newZoom: number) => void;
   onOpenBookmarks: () => void;
   bookmarksCount: number;
+  state: BottomNavigationState;
+  onStateChange: (state: BottomNavigationState) => void;
+  onReservedSpaceChange: (space: number) => void;
 }
 
 export const PageNavigation: React.FC<PageNavigationProps> = ({
@@ -28,10 +35,38 @@ export const PageNavigation: React.FC<PageNavigationProps> = ({
   onZoomChange,
   onOpenBookmarks,
   bookmarksCount,
+  state,
+  onStateChange,
+  onReservedSpaceChange,
 }) => {
   const [jumpInput, setJumpInput] = useState<string>('');
   const [showJumpForm, setShowJumpForm] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const navigationRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const navigation = navigationRef.current;
+    if (!navigation) return;
+
+    const updateReservedSpace = () => {
+      const reservedSpace =
+        window.innerHeight - navigation.getBoundingClientRect().top + 8;
+      onReservedSpaceChange(Math.max(0, Math.ceil(reservedSpace)));
+    };
+
+    updateReservedSpace();
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(updateReservedSpace);
+    observer?.observe(navigation);
+    window.addEventListener('resize', updateReservedSpace);
+    window.visualViewport?.addEventListener('resize', updateReservedSpace);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateReservedSpace);
+      window.visualViewport?.removeEventListener('resize', updateReservedSpace);
+    };
+  }, [onReservedSpaceChange, state]);
 
   const handlePrev = () => {
     if (currentPage > 1) {
@@ -62,23 +97,51 @@ export const PageNavigation: React.FC<PageNavigationProps> = ({
     }
   };
 
-  if (isCollapsed) {
+  if (state === 'minimized') {
     return (
-      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30">
+      <div ref={navigationRef} className="fixed bottom-2 left-1/2 -translate-x-1/2 z-30">
         <button
-          onClick={() => setIsCollapsed(false)}
-          className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 hover:border-amber-400 text-slate-200 px-4 py-2 rounded-full shadow-2xl flex items-center gap-2.5 text-xs font-mono font-bold hover:text-amber-300 transition-all group"
-          title="展開導覽列"
+          type="button"
+          onClick={() => onStateChange('expanded')}
+          className="flex h-6 w-28 items-center justify-center rounded-full border border-slate-700/80 bg-slate-900/80 text-amber-300 shadow-lg backdrop-blur-md"
+          aria-label="顯示頁面工具列"
+          title="顯示頁面工具列"
         >
-          <span className="text-amber-400 font-bold">{currentPage}</span> / {totalPages} 頁
-          <ChevronUp className="w-4 h-4 text-slate-400 group-hover:text-amber-300 transition-colors" />
+          <Minus className="h-4 w-4" />
         </button>
       </div>
     );
   }
 
+  if (state === 'compact') {
+    return (
+      <div ref={navigationRef} className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30">
+        <div className="flex items-center gap-0 rounded-full border border-slate-700/80 bg-slate-900/95 p-1 shadow-2xl backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => onStateChange('expanded')}
+            className="flex items-center gap-2 rounded-full py-1.5 pl-3 pr-1 text-xs font-mono font-bold text-slate-200 hover:text-amber-300"
+            title="展開頁面工具列"
+          >
+            <span className="text-amber-400">{currentPage}</span> / {totalPages} 頁
+            <ChevronUp className="h-4 w-4 text-slate-400" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onStateChange('minimized')}
+            className="rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            aria-label="縮成細條"
+            title="縮成細條"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-2xl w-[94%] sm:w-auto">
+    <div ref={navigationRef} className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-2xl w-[94%] sm:w-auto">
       <div className="bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 rounded-2xl shadow-2xl px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2.5 text-slate-200">
         {/* Previous Page */}
         <button
@@ -194,9 +257,10 @@ export const PageNavigation: React.FC<PageNavigationProps> = ({
 
         {/* Collapse Bar Button */}
         <button
-          onClick={() => setIsCollapsed(true)}
+          onClick={() => onStateChange('compact')}
           className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700/60 transition-colors"
-          title="收合導覽列"
+          title="收合為頁數"
+          aria-label="收合為頁數"
         >
           <ChevronDown className="w-4 h-4" />
         </button>
