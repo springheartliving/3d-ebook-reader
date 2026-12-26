@@ -149,8 +149,8 @@ export const PageNavigation: React.FC<PageNavigationProps> = ({
         {/* Zoom Controls */}
         <div className="hidden sm:flex items-center gap-1 bg-slate-800/80 rounded-xl p-0.5 border border-slate-700/60">
           <button
-            onClick={() => onZoomChange(Math.max(0.7, zoomLevel - 0.15))}
-            disabled={zoomLevel <= 0.7}
+            onClick={() => onZoomChange(Math.max(1.0, zoomLevel - 0.15))}
+            disabled={zoomLevel <= 1.0}
             className="p-1.5 rounded-lg hover:bg-slate-700 text-slate-300 disabled:opacity-30 transition-colors"
             title="縮小"
           >
