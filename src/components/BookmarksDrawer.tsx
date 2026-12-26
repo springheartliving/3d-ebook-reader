@@ -5,6 +5,7 @@ import { Bookmark as BookmarkType } from '../types';
 interface BookmarksDrawerProps {
   currentPage: number;
   bookmarks: BookmarkType[];
+  isLoading: boolean;
   onAddBookmark: (bookmark: Omit<BookmarkType, 'id' | 'createdAt'>) => void;
   onRemoveBookmark: (id: string) => void;
   onJumpToPage: (pageNumber: number) => void;
@@ -14,6 +15,7 @@ interface BookmarksDrawerProps {
 export const BookmarksDrawer: React.FC<BookmarksDrawerProps> = ({
   currentPage,
   bookmarks,
+  isLoading,
   onAddBookmark,
   onRemoveBookmark,
   onJumpToPage,
@@ -97,7 +99,7 @@ export const BookmarksDrawer: React.FC<BookmarksDrawerProps> = ({
 
             <button
               type="submit"
-              disabled={isCurrentPageBookmarked && !note}
+              disabled={isLoading || (isCurrentPageBookmarked && !note)}
               className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2 px-4 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shadow-md"
             >
               <Plus className="w-4 h-4" />
@@ -108,7 +110,12 @@ export const BookmarksDrawer: React.FC<BookmarksDrawerProps> = ({
 
         {/* Bookmarks List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {bookmarks.length === 0 ? (
+          {isLoading ? (
+            <div className="text-center py-12 text-slate-500 space-y-2">
+              <Bookmark className="w-10 h-10 mx-auto opacity-30 animate-pulse" />
+              <p className="text-xs">正在載入書籤與閱讀筆記…</p>
+            </div>
+          ) : bookmarks.length === 0 ? (
             <div className="text-center py-12 text-slate-500 space-y-2">
               <Bookmark className="w-10 h-10 mx-auto opacity-30" />
               <p className="text-xs">尚無釘選書籤或筆記</p>

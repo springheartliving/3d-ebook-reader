@@ -16,8 +16,10 @@ import {
 import {
   deleteStoredBook,
   getStoredBooks,
+  getStoredBookmarks,
   getStoredPdf,
   saveBookOrder,
+  saveStoredBookmarks,
   saveUploadedPdf,
   updateStoredBook,
 } from './utils/bookStorage';
@@ -40,6 +42,7 @@ export default function App() {
   });
 
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [isLoadingBookmarks, setIsLoadingBookmarks] = useState(false);
   const [showThumbnails, setShowThumbnails] = useState<boolean>(false);
   const [showBookmarks, setShowBookmarks] = useState<boolean>(false);
   const [showTouchGuide, setShowTouchGuide] = useState<boolean>(false);
@@ -94,6 +97,36 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const bookId = currentBook?.id;
+    let cancelled = false;
+    if (!bookId) {
+      setBookmarks([]);
+      setIsLoadingBookmarks(false);
+      return;
+    }
+
+    setBookmarks([]);
+    setIsLoadingBookmarks(true);
+    getStoredBookmarks(bookId)
+      .then((storedBookmarks) => {
+        if (!cancelled) setBookmarks(storedBookmarks);
+      })
+      .catch((error: unknown) => {
+        console.error(`Failed to load bookmarks for "${currentBook.title}":`, error);
+        if (!cancelled) {
+          setStorageError(`無法載入「${currentBook.title}」的書籤與閱讀筆記。`);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingBookmarks(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentBook?.id]);
 
   // Auto Play Slideshow
   useEffect(() => {
@@ -154,7 +187,10 @@ export default function App() {
     setCurrentBook(book);
     setCurrentPage(1);
     setZoomLevel(1.0);
-    setBookmarks([]);
+    if (currentBook?.id !== book.id) {
+      setBookmarks([]);
+      setIsLoadingBookmarks(true);
+    }
     setShowLibraryModal(false);
     setIsAtHome(false);
   };
@@ -261,11 +297,25 @@ export default function App() {
       id: `bm-${Date.now()}`,
       createdAt: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
     };
-    setBookmarks((prev) => [newBookmark, ...prev]);
+    const updatedBookmarks = [newBookmark, ...bookmarks];
+    setBookmarks(updatedBookmarks);
+    if (currentBook) {
+      saveStoredBookmarks(currentBook.id, updatedBookmarks).catch((error: unknown) => {
+        console.error('Failed to save the bookmark:', error);
+        setStorageError(`「${currentBook.title}」的書籤或筆記無法儲存。`);
+      });
+    }
   };
 
   const handleRemoveBookmark = (id: string) => {
-    setBookmarks((prev) => prev.filter((b) => b.id !== id));
+    const updatedBookmarks = bookmarks.filter((bookmark) => bookmark.id !== id);
+    setBookmarks(updatedBookmarks);
+    if (currentBook) {
+      saveStoredBookmarks(currentBook.id, updatedBookmarks).catch((error: unknown) => {
+        console.error('Failed to save the updated bookmarks:', error);
+        setStorageError(`「${currentBook.title}」的書籤與筆記變更無法儲存。`);
+      });
+    }
   };
 
   // Background Theme Styles
@@ -391,6 +441,7 @@ export default function App() {
         <BookmarksDrawer
           currentPage={currentPage}
           bookmarks={bookmarks}
+          isLoading={isLoadingBookmarks}
           onAddBookmark={handleAddBookmark}
           onRemoveBookmark={handleRemoveBookmark}
           onJumpToPage={setCurrentPage}

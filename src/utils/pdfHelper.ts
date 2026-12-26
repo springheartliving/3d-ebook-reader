@@ -516,7 +516,7 @@ export function generateDemoBook(type: 'photo' | 'tech' | 'magazine'): Book {
   }
 
   return {
-    id: `demo-${type}-${Date.now()}`,
+    id: `demo-${type}`,
     title: config.title,
     totalPages: config.pagesCount,
     pages,

@@ -1,19 +1,31 @@
-import { Book } from '../types';
+import { Book, Bookmark } from '../types';
 
 const DATABASE_NAME = 'ebook-reader';
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const STORE_NAME = 'books';
+const BOOKMARK_STORE_NAME = 'bookmarks';
 
 interface StoredBook extends Omit<Book, 'pages'> {
   pdf: Blob;
   position: number;
 }
 
+interface StoredBookmarks {
+  bookId: string;
+  bookmarks: Bookmark[];
+}
+
 const openDatabase = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      const database = request.result;
+      if (!database.objectStoreNames.contains(STORE_NAME)) {
+        database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+      if (!database.objectStoreNames.contains(BOOKMARK_STORE_NAME)) {
+        database.createObjectStore(BOOKMARK_STORE_NAME, { keyPath: 'bookId' });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('無法開啟瀏覽器書庫'));
@@ -60,6 +72,36 @@ export async function getStoredPdf(id: string): Promise<Blob> {
     await complete;
     if (!record) throw new Error('找不到已儲存的 PDF');
     return record.pdf;
+  } finally {
+    database.close();
+  }
+}
+
+export async function getStoredBookmarks(bookId: string): Promise<Bookmark[]> {
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(BOOKMARK_STORE_NAME, 'readonly');
+    const complete = transactionComplete(transaction);
+    const record = await requestResult<StoredBookmarks | undefined>(
+      transaction.objectStore(BOOKMARK_STORE_NAME).get(bookId)
+    );
+    await complete;
+    return record?.bookmarks ?? [];
+  } finally {
+    database.close();
+  }
+}
+
+export async function saveStoredBookmarks(
+  bookId: string,
+  bookmarks: Bookmark[]
+): Promise<void> {
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(BOOKMARK_STORE_NAME, 'readwrite');
+    const complete = transactionComplete(transaction);
+    transaction.objectStore(BOOKMARK_STORE_NAME).put({ bookId, bookmarks });
+    await complete;
   } finally {
     database.close();
   }
@@ -148,9 +190,14 @@ export async function updateStoredBook(book: Book): Promise<void> {
 export async function deleteStoredBook(id: string): Promise<void> {
   const database = await openDatabase();
   try {
-    const transaction = database.transaction(STORE_NAME, 'readwrite');
+    const transaction = database.transaction(
+      [STORE_NAME, BOOKMARK_STORE_NAME],
+      'readwrite'
+    );
+    const complete = transactionComplete(transaction);
     transaction.objectStore(STORE_NAME).delete(id);
-    await transactionComplete(transaction);
+    transaction.objectStore(BOOKMARK_STORE_NAME).delete(id);
+    await complete;
   } finally {
     database.close();
   }
