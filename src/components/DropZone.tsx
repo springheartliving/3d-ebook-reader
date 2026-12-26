@@ -246,7 +246,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
   };
 
   return (
-    <div className="min-h-dvh w-full max-w-full bg-slate-950 text-slate-100 flex flex-col justify-between relative font-sans overflow-x-clip">
+    <div className="min-h-dvh w-full max-w-full bg-slate-950 text-slate-100 flex flex-col justify-start sm:justify-between relative font-sans overflow-x-clip">
       {/* Background Ambient Glow (Contained) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-amber-500/10 blur-[140px] rounded-full" />
@@ -292,7 +292,7 @@ export const DropZone: React.FC<DropZoneProps> = ({
       <div className="h-[68px] sm:h-[72px] flex-shrink-0 w-full" aria-hidden="true" />
 
       {/* Main Upload Content */}
-      <main className="max-w-4xl mx-auto w-full my-auto px-4 md:px-8 py-8 z-10 flex flex-col items-center">
+      <main className="max-w-4xl mx-auto w-full my-0 sm:my-auto px-4 md:px-8 py-8 z-10 flex flex-col items-center">
         {loading ? (
           <div className="w-full bg-slate-900/90 border border-slate-800 rounded-3xl p-8 md:p-12 text-center backdrop-blur-xl shadow-2xl space-y-6 max-w-lg">
             <div className="relative w-20 h-20 mx-auto">
