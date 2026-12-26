@@ -43,8 +43,8 @@ export default function App() {
   const [showThumbnails, setShowThumbnails] = useState<boolean>(false);
   const [showBookmarks, setShowBookmarks] = useState<boolean>(false);
   const [showTouchGuide, setShowTouchGuide] = useState<boolean>(false);
-  const [isRestoringBook, setIsRestoringBook] = useState(false);
-  const [restoreProgress, setRestoreProgress] = useState(0);
+  const [isLoadingBook, setIsLoadingBook] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(0);
   const [storageError, setStorageError] = useState<string | null>(null);
   const thumbnailJobs = useRef(new Set<string>());
 
@@ -166,16 +166,16 @@ export default function App() {
       return;
     }
 
-    setIsRestoringBook(true);
-    setRestoreProgress(0);
+    setIsLoadingBook(true);
+    setLoadingProgress(0);
     setStorageError(null);
     void (async () => {
       try {
         const pdf = await getStoredPdf(book.id);
         const file = new File([pdf], `${book.title}.pdf`, { type: 'application/pdf' });
-        const restoredBook = await parsePdfFile(file, (progress) => setRestoreProgress(progress));
+        const loadedBook = await parsePdfFile(file, (progress) => setLoadingProgress(progress));
         const openedBook = {
-          ...restoredBook,
+          ...loadedBook,
           id: book.id,
           title: book.title,
           uploadDate: book.uploadDate,
@@ -183,15 +183,15 @@ export default function App() {
         };
         handleBookLoaded(openedBook);
         void updateStoredBook(openedBook).catch((error: unknown) => {
-          console.error('Failed to save the restored book thumbnail:', error);
+          console.error('Failed to save the loaded book thumbnail:', error);
           setStorageError(`「${book.title}」已開啟，但縮圖無法儲存。`);
         });
         if (returnToHome) setIsAtHome(true);
       } catch (error) {
-        console.error('Failed to restore the saved PDF:', error);
+        console.error('Failed to load the saved PDF:', error);
         setStorageError(`無法開啟「${book.title}」，請重新上傳原始 PDF。`);
       } finally {
-        setIsRestoringBook(false);
+        setIsLoadingBook(false);
       }
     })();
   };
@@ -299,14 +299,14 @@ export default function App() {
       </button>
     </div>
   );
-  const restoreNotice = isRestoringBook && (
+  const loadingNotice = isLoadingBook && (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-4">
       <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center text-slate-100 shadow-2xl">
-        <p className="font-semibold">正在從瀏覽器書庫還原 PDF…</p>
+        <p className="font-semibold">正在載入電子書…</p>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-700">
           <div
             className="h-full rounded-full bg-amber-400 transition-all"
-            style={{ width: `${restoreProgress}%` }}
+            style={{ width: `${loadingProgress}%` }}
           />
         </div>
       </div>
@@ -317,7 +317,7 @@ export default function App() {
     return (
       <>
         {storageNotice}
-        {restoreNotice}
+        {loadingNotice}
         <DropZone
           uploadedBooks={uploadedBooks}
           currentBook={currentBook}
@@ -335,7 +335,7 @@ export default function App() {
   return (
     <div className={`min-h-screen w-full flex flex-col relative overflow-hidden transition-colors duration-500 font-sans ${getThemeBackground()}`}>
       {storageNotice}
-      {restoreNotice}
+      {loadingNotice}
       {/* Background Ambient Glow Effects */}
       {settings.theme === 'dark-luxury' && (
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-amber-500/5 blur-[160px] rounded-full pointer-events-none" />
