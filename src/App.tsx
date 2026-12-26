@@ -399,7 +399,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen w-full flex flex-col relative overflow-hidden transition-colors duration-500 font-sans ${getThemeBackground()}`}>
+    <div className={`h-dvh min-h-0 w-full flex flex-col relative overflow-hidden transition-colors duration-500 font-sans ${getThemeBackground()}`}>
       {storageNotice}
       {loadingNotice}
       {/* Background Ambient Glow Effects */}
@@ -422,7 +422,7 @@ export default function App() {
       />
 
       {/* Center Interactive 3D Flipbook Stage (with bottom padding so dock never overlaps content) */}
-      <main className="flex-1 w-full flex items-center justify-center p-2 sm:p-4 pb-20 sm:pb-24 z-10 relative">
+      <main className="flex-1 min-h-0 w-full flex items-center justify-center p-2 sm:p-4 pb-20 sm:pb-24 z-10 relative">
         <FlipBook
           book={currentBook}
           currentPage={currentPage}
