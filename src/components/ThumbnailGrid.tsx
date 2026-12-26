@@ -194,23 +194,14 @@ export const ThumbnailGrid: React.FC<ThumbnailGridProps> = ({
                       )}
                     </div>
 
-                    {/* Page Number & Jump Label */}
-                    <div className="pt-2 px-0.5 flex items-center justify-between text-xs mt-1 shrink-0">
+                    {/* Page Number */}
+                    <div className="pt-2 px-0.5 text-xs mt-1 shrink-0">
                       <span
                         className={`font-mono font-bold ${
                           isCurrent ? 'text-amber-400' : 'text-slate-200'
                         }`}
                       >
                         第 {page.pageNumber} 頁
-                      </span>
-                      <span
-                        className={`text-[10px] transition-colors ${
-                          isCurrent
-                            ? 'text-amber-400/90 font-medium'
-                            : 'text-slate-400 group-hover:text-amber-300'
-                        }`}
-                      >
-                        點擊跳轉
                       </span>
                     </div>
                   </button>

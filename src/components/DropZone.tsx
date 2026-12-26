@@ -284,10 +284,6 @@ export const DropZone: React.FC<DropZoneProps> = ({
               </button>
             )}
 
-            <div className="hidden sm:flex items-center gap-2 text-xs text-amber-400/90 bg-amber-500/10 px-3 py-1.5 rounded-full border border-amber-500/20 flex-shrink-0">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>支援手機觸控手勢與 3D 翻頁特效</span>
-            </div>
           </div>
         </div>
       </header>

@@ -338,16 +338,16 @@ export default function App() {
   const getThemeBackground = () => {
     switch (settings.theme) {
       case 'warm-paper':
-        return 'bg-[#e8decb] text-amber-950';
+        return 'bg-[#ead2ad] text-amber-950';
       case 'minimal-light':
-        return 'bg-slate-200 text-slate-900';
+        return 'bg-[#f8fafc] text-slate-900';
       case 'wood-dark':
-        return 'bg-[#18110e] text-amber-100';
+        return 'bg-[#2a1b15] text-amber-100';
       case 'midnight':
-        return 'bg-[#060911] text-sky-100';
+        return 'bg-[#0b1f3a] text-sky-100';
       case 'dark-luxury':
       default:
-        return 'bg-slate-950 text-slate-100';
+        return 'bg-[#171923] text-slate-100';
     }
   };
 
@@ -404,10 +404,10 @@ export default function App() {
       {loadingNotice}
       {/* Background Ambient Glow Effects */}
       {settings.theme === 'dark-luxury' && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-amber-500/5 blur-[160px] rounded-full pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-amber-500/10 blur-[160px] rounded-full pointer-events-none" />
       )}
       {settings.theme === 'midnight' && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-sky-500/5 blur-[160px] rounded-full pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-sky-500/10 blur-[160px] rounded-full pointer-events-none" />
       )}
 
       {/* Top Header Controls */}

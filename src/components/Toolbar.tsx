@@ -86,11 +86,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   };
 
   const themes: { id: ReaderTheme; name: string; bgClass: string; color: string }[] = [
-    { id: 'dark-luxury', name: '深色奢華', bgClass: 'bg-slate-950 border-slate-700', color: '#0f172a' },
-    { id: 'warm-paper', name: '經典暖紙', bgClass: 'bg-[#f5e6d3] border-amber-300 text-amber-950', color: '#f5e6d3' },
-    { id: 'minimal-light', name: '極簡純白', bgClass: 'bg-slate-100 border-slate-300 text-slate-800', color: '#f1f5f9' },
-    { id: 'wood-dark', name: '木紋奢華', bgClass: 'bg-[#1a1412] border-amber-900', color: '#1a1412' },
-    { id: 'midnight', name: '現代暗夜', bgClass: 'bg-[#090d16] border-sky-900', color: '#090d16' },
+    { id: 'dark-luxury', name: '深色奢華', bgClass: 'bg-[#171923] border-slate-600', color: '#171923' },
+    { id: 'warm-paper', name: '經典暖紙', bgClass: 'bg-[#ead2ad] border-amber-300 text-amber-950', color: '#ead2ad' },
+    { id: 'minimal-light', name: '極簡純白', bgClass: 'bg-[#f8fafc] border-slate-300 text-slate-800', color: '#f8fafc' },
+    { id: 'wood-dark', name: '木紋奢華', bgClass: 'bg-[#2a1b15] border-amber-900', color: '#2a1b15' },
+    { id: 'midnight', name: '現代暗夜', bgClass: 'bg-[#0b1f3a] border-sky-800', color: '#0b1f3a' },
   ];
 
   return (
