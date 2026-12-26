@@ -318,6 +318,22 @@ export default function App() {
     }
   };
 
+  const handleUpdateBookmark = (
+    id: string,
+    updates: Pick<Bookmark, 'title' | 'note' | 'color'>
+  ) => {
+    const updatedBookmarks = bookmarks.map((bookmark) =>
+      bookmark.id === id ? { ...bookmark, ...updates } : bookmark
+    );
+    setBookmarks(updatedBookmarks);
+    if (currentBook) {
+      saveStoredBookmarks(currentBook.id, updatedBookmarks).catch((error: unknown) => {
+        console.error('Failed to save the edited bookmark:', error);
+        setStorageError(`「${currentBook.title}」的書籤或筆記修改無法儲存。`);
+      });
+    }
+  };
+
   // Background Theme Styles
   const getThemeBackground = () => {
     switch (settings.theme) {
@@ -439,10 +455,12 @@ export default function App() {
 
       {showBookmarks && (
         <BookmarksDrawer
+          book={currentBook}
           currentPage={currentPage}
           bookmarks={bookmarks}
           isLoading={isLoadingBookmarks}
           onAddBookmark={handleAddBookmark}
+          onUpdateBookmark={handleUpdateBookmark}
           onRemoveBookmark={handleRemoveBookmark}
           onJumpToPage={setCurrentPage}
           onClose={() => setShowBookmarks(false)}
